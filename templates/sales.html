@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}Sales & Billing{% endblock %}
+{% block page_title %}Sales & Billing{% endblock %}
+{% block page_subtitle %}Process sales, generate bills, track revenue{% endblock %}
+
+{% set active = 'sales' %}
+
+{% block topbar_actions %}
+<button class="btn btn-primary" onclick="openModal('newSaleModal')">+ New Sale</button>
+{% endblock %}
+
+{% block content %}
+
+<div class="three-col" style="margin-bottom:20px;">
+  <div class="stat-card green">
+    <div class="stat-label">Today's Revenue</div>
+    <div class="stat-value" style="font-size:1.5rem;">₹{{ today_rev }}</div>
+    <div class="stat-icon" style="font-size:1.2rem;">💰</div>
+  </div>
+  <div class="stat-card teal">
+    <div class="stat-label">Total Sales</div>
+    <div class="stat-value" style="font-size:1.5rem;">{{ total_sales }}</div>
+    <div class="stat-icon" style="font-size:1.2rem;">🧾</div>
+  </div>
+  <div class="stat-card blue">
+    <div class="stat-label">Active Medicines</div>
+    <div class="stat-value" style="font-size:1.5rem;">{{ medicines|length }}</div>
+    <div class="stat-icon" style="font-size:1.2rem;">💊</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">Recent Sales</div>
+    <div class="search-bar" style="width:220px;">
+      <span class="search-icon">🔎</span>
+      <input type="text" id="saleSearch" placeholder="Search…" oninput="filterTable('saleSearch','saleTable')">
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="saleTable">
+      <thead>
+        <tr>
+          <th>Bill #</th>
+          <th>Medicine</th>
+          <th>Customer</th>
+          <th>Qty</th>
+          <th>Unit Price</th>
+          <th>Total</th>
+          <th>Date & Time</th>
+          <th>Bill</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in sales %}
+        <tr>
+          <td class="font-mono text-xs text-muted">#{{ '%04d'|format(s.id) }}</td>
+          <td><strong>{{ s.medicine_name }}</strong></td>
+          <td>{{ s.customer_name }}</td>
+          <td>{{ s.quantity }}</td>
+          <td class="font-mono">₹{{ "%.2f"|format(s.unit_price) }}</td>
+          <td class="font-mono" style="color:var(--teal); font-weight:600;">₹{{ "%.2f"|format(s.total_amount) }}</td>
+          <td class="text-muted text-sm">{{ s.created_at[:16] }}</td>
+          <td>
+            <button class="btn btn-ghost btn-sm" onclick="showBill({{ s.id }})">🧾 View</button>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8"><div class="empty-state"><div class="empty-icon">🧾</div><p>No sales yet. Record your first sale!</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- NEW SALE MODAL -->
+<div class="modal-overlay" id="newSaleModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Record New Sale</div>
+      <button class="modal-close" onclick="closeModal('newSaleModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>Medicine *</label>
+        <select id="sale-medicine" onchange="updatePrice()">
+          <option value="">— Select Medicine —</option>
+          {% for m in medicines %}
+          <option value="{{ m.id }}" data-price="{{ m.price }}" data-stock="{{ m.quantity }}">
+            {{ m.name }} (Stock: {{ m.quantity }}) — ₹{{ "%.2f"|format(m.price) }}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Quantity *</label>
+          <input type="number" id="sale-quantity" min="1" value="1" oninput="calcTotal()">
+        </div>
+        <div class="form-group">
+          <label>Unit Price (₹)</label>
+          <input type="number" id="sale-price" readonly style="opacity:0.7;">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Customer Name</label>
+        <input type="text" id="sale-customer" placeholder="Walk-in Customer">
+      </div>
+      <div style="background:var(--teal-dim); border:1px solid rgba(0,212,184,0.2); border-radius:var(--radius-sm); padding:14px; margin-top:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="color:var(--text2); font-size:0.85rem;">Total Amount</span>
+          <span id="sale-total" style="font-family:'Syne',sans-serif; font-size:1.4rem; font-weight:800; color:var(--teal);">₹0.00</span>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('newSaleModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="processSale()">Process Sale</button>
+    </div>
+  </div>
+</div>
+
+<!-- BILL VIEW MODAL -->
+<div class="modal-overlay" id="billModal">
+  <div class="modal" style="max-width:400px;">
+    <div class="modal-header">
+      <div class="modal-title">Bill Receipt</div>
+      <button class="modal-close" onclick="closeModal('billModal')">✕</button>
+    </div>
+    <div class="modal-body" id="billContent"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('billModal')">Close</button>
+      <button class="btn btn-primary" onclick="window.print()">🖨 Print</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function updatePrice() {
+  const sel = document.getElementById('sale-medicine');
+  const opt = sel.options[sel.selectedIndex];
+  const price = opt.dataset.price || 0;
+  document.getElementById('sale-price').value = parseFloat(price).toFixed(2);
+  calcTotal();
+}
+
+function calcTotal() {
+  const price = parseFloat(document.getElementById('sale-price').value) || 0;
+  const qty = parseInt(document.getElementById('sale-quantity').value) || 0;
+  document.getElementById('sale-total').textContent = '₹' + (price * qty).toFixed(2);
+}
+
+async function processSale() {
+  const medId = document.getElementById('sale-medicine').value;
+  const qty = document.getElementById('sale-quantity').value;
+  if (!medId || !qty || qty < 1) { toast('Select medicine and quantity', 'error'); return; }
+  const sel = document.getElementById('sale-medicine');
+  const opt = sel.options[sel.selectedIndex];
+  if (parseInt(qty) > parseInt(opt.dataset.stock)) {
+    toast(`Only ${opt.dataset.stock} units in stock!`, 'error'); return;
+  }
+  const res = await api('/sales/add', 'POST', {
+    medicine_id: parseInt(medId), quantity: parseInt(qty),
+    customer: document.getElementById('sale-customer').value || 'Walk-in'
+  });
+  if (res && res.success) {
+    toast(`Sale recorded! ₹${res.total.toFixed(2)}`, 'success');
+    setTimeout(() => location.reload(), 700);
+  } else { toast(res?.error || 'Failed to process sale', 'error'); }
+}
+
+async function showBill(id) {
+  const s = await api(`/sales/bill/${id}`);
+  if (!s) return;
+  const html = `
+    <div class="bill-paper">
+      <div class="bill-header-text">
+        <div class="bill-shop">💊 MediTrack Pharmacy</div>
+        <div style="font-size:0.75rem; color:#666; margin-top:4px;">Your Trusted Healthcare Partner</div>
+      </div>
+      <div class="bill-row"><span style="color:#666;">Bill No.</span><span style="font-weight:700;">#${String(s.id).padStart(4,'0')}</span></div>
+      <div class="bill-row"><span style="color:#666;">Date</span><span>${s.created_at.substring(0,16)}</span></div>
+      <div class="bill-row"><span style="color:#666;">Customer</span><span>${s.customer_name}</span></div>
+      <div style="height:1px; background:#eee; margin:12px 0;"></div>
+      <div class="bill-row" style="font-weight:600; font-size:0.85rem; color:#333;">
+        <span>ITEM</span><span>AMOUNT</span>
+      </div>
+      <div style="height:1px; background:#eee; margin:4px 0;"></div>
+      <div class="bill-row">
+        <span style="max-width:200px;">${s.medicine_name} × ${s.quantity}</span>
+        <span>₹${parseFloat(s.total_amount).toFixed(2)}</span>
+      </div>
+      <div class="bill-row" style="color:#666; font-size:0.8rem;"><span>@ ₹${parseFloat(s.unit_price).toFixed(2)} per unit</span></div>
+      <div class="bill-total"><span>TOTAL</span><span style="color:#0d9488;">₹${parseFloat(s.total_amount).toFixed(2)}</span></div>
+      <div style="text-align:center; font-size:0.72rem; color:#999; margin-top:12px;">Thank you for choosing MediTrack!</div>
+    </div>`;
+  document.getElementById('billContent').innerHTML = html;
+  openModal('billModal');
+}
+</script>
+{% endblock %}

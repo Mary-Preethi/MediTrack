@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block page_title %}Reports & Analytics{% endblock %}
+{% block page_subtitle %}Insights, trends and downloadable audit reports{% endblock %}
+
+{% set active = 'reports' %}
+
+{% block topbar_actions %}
+<a href="/reports/pdf" target="_blank" class="btn btn-primary">📄 Download Report</a>
+{% endblock %}
+
+{% block content %}
+
+<!-- KPI SUMMARY -->
+<div class="stat-grid" style="margin-bottom:20px;">
+  <div class="stat-card teal">
+    <div class="stat-label">Total Medicines</div>
+    <div class="stat-value">{{ stats.total }}</div>
+    <div class="stat-icon">💊</div>
+  </div>
+  <div class="stat-card red">
+    <div class="stat-label">Expired</div>
+    <div class="stat-value">{{ stats.expired }}</div>
+    <div class="stat-icon">⚠</div>
+  </div>
+  <div class="stat-card green">
+    <div class="stat-label">Total Revenue</div>
+    <div class="stat-value" style="font-size:1.4rem;">₹{{ "%.0f"|format(stats.total_revenue) }}</div>
+    <div class="stat-icon">💰</div>
+  </div>
+  <div class="stat-card blue">
+    <div class="stat-label">Total Sales</div>
+    <div class="stat-value">{{ stats.total_sales }}</div>
+    <div class="stat-icon">🧾</div>
+  </div>
+</div>
+
+<div class="two-col" style="margin-bottom:20px;">
+  <!-- Monthly Revenue -->
+  <div class="chart-card">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Monthly Revenue</div>
+        <div class="chart-subtitle">Revenue trend over 6 months</div>
+      </div>
+      <span class="chart-badge">6 Months</span>
+    </div>
+    <canvas id="monthlyChart" height="140"></canvas>
+  </div>
+
+  <!-- Summary Stats -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">📊 Inventory Summary</div>
+    </div>
+    <div class="card-body" style="padding:20px;">
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+            <span style="font-size:0.8rem; color:var(--text2);">Stock Health</span>
+            <span style="font-size:0.8rem; color:var(--teal);">
+              {{ stats.total - stats.expired - stats.low_stock }}/{{ stats.total }} OK
+            </span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width:{{ ((stats.total - stats.expired - stats.low_stock) / [stats.total, 1]|max * 100)|int }}%; background:var(--teal);"></div>
+          </div>
+        </div>
+        <div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+            <span style="font-size:0.8rem; color:var(--text2);">Expired Items</span>
+            <span style="font-size:0.8rem; color:var(--red);">{{ stats.expired }} items</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width:{{ (stats.expired / [stats.total, 1]|max * 100)|int }}%; background:var(--red);"></div>
+          </div>
+        </div>
+        <div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+            <span style="font-size:0.8rem; color:var(--text2);">Low Stock</span>
+            <span style="font-size:0.8rem; color:var(--amber);">{{ stats.low_stock }} items</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width:{{ (stats.low_stock / [stats.total, 1]|max * 100)|int }}%; background:var(--amber);"></div>
+          </div>
+        </div>
+        <div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+            <span style="font-size:0.8rem; color:var(--text2);">Expiring in 30 days</span>
+            <span style="font-size:0.8rem; color:var(--amber);">{{ stats.expiring_soon }} items</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill" style="width:{{ (stats.expiring_soon / [stats.total, 1]|max * 100)|int }}%; background:var(--amber);"></div>
+          </div>
+        </div>
+        <div class="divider" style="margin:4px 0;"></div>
+        <div style="display:flex; justify-content:space-between;">
+          <span style="font-size:0.85rem; color:var(--text2);">Total Suppliers</span>
+          <span class="badge badge-teal">{{ stats.total_suppliers }}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between;">
+          <span style="font-size:0.85rem; color:var(--text2);">Sales Transactions</span>
+          <span class="badge badge-teal">{{ stats.total_sales }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOP SELLING -->
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header">
+    <div class="card-title">🏆 Top Selling Medicines</div>
+    <span class="badge badge-teal">By Units Sold</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Rank</th>
+          <th>Medicine</th>
+          <th>Units Sold</th>
+          <th>Revenue</th>
+          <th>Revenue Share</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% set total_rev = top_selling|sum(attribute='revenue') %}
+        {% for item in top_selling %}
+        <tr>
+          <td>
+            <span style="font-family:'Syne',sans-serif; font-weight:800; font-size:1rem;
+              color:{% if loop.index == 1 %}#FFD700{% elif loop.index == 2 %}#C0C0C0{% elif loop.index == 3 %}#CD7F32{% else %}var(--text3){% endif %};">
+              #{{ loop.index }}
+            </span>
+          </td>
+          <td><strong>{{ item.name }}</strong></td>
+          <td><span class="badge badge-teal">{{ item.units }} units</span></td>
+          <td class="font-mono" style="color:var(--teal);">₹{{ "%.2f"|format(item.revenue) }}</td>
+          <td>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div style="flex:1; max-width:120px;">
+                <div class="progress-bar">
+                  <div class="progress-fill" style="width:{{ (item.revenue / [total_rev, 1]|max * 100)|int }}%; background:var(--teal);"></div>
+                </div>
+              </div>
+              <span class="text-sm text-muted">{{ "%.0f"|format(item.revenue / [total_rev, 1]|max * 100) }}%</span>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5"><div class="empty-state"><p>No sales data available.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- DOWNLOAD INFO -->
+<div style="background:var(--teal-dim); border:1px solid rgba(0,212,184,0.25); border-radius:var(--radius); padding:20px; display:flex; align-items:center; justify-content:space-between; gap:20px;">
+  <div>
+    <div style="font-family:'Syne',sans-serif; font-weight:700; color:var(--teal); margin-bottom:4px;">📄 Full Audit Report</div>
+    <div style="font-size:0.85rem; color:var(--text2);">Generate a comprehensive report including medicine summary, compliance status, risk score, and audit findings.</div>
+  </div>
+  <a href="/reports/pdf" target="_blank" class="btn btn-primary" style="white-space:nowrap; flex-shrink:0;">
+    Download Report
+  </a>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+const monthly = {{ monthly|safe }};
+Chart.defaults.color = '#8892a4';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+
+new Chart(document.getElementById('monthlyChart'), {
+  type: 'bar',
+  data: {
+    labels: monthly.map(d => d.month),
+    datasets: [{
+      label: 'Revenue (₹)',
+      data: monthly.map(d => d.revenue),
+      backgroundColor: 'rgba(0,212,184,0.25)',
+      borderColor: '#00d4b8',
+      borderWidth: 2,
+      borderRadius: 6,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: {
+      y: {
+        grid: { color: 'rgba(255,255,255,0.04)' },
+        ticks: { callback: v => '₹' + v }
+      },
+      x: { grid: { display: false } }
+    }
+  }
+});
+</script>
+{% endblock %}

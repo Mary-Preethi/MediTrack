@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}Audit Dashboard{% endblock %}
+{% block page_title %}Audit Dashboard{% endblock %}
+{% block page_subtitle %}Compliance checks, risk scoring & vulnerability tracking{% endblock %}
+
+{% set active = 'audit' %}
+
+{% block content %}
+
+<!-- RISK SCORE HEADER -->
+<div style="background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 20px; display:flex; align-items:center; justify-content:space-between; gap:20px;">
+  <div>
+    <div class="section-title" style="margin-bottom:8px;">Overall Compliance Risk</div>
+    <div style="display:flex; align-items:baseline; gap:12px;">
+      <div style="font-family:'Syne',sans-serif; font-size:3.5rem; font-weight:800; line-height:1;
+        color:{% if risk_level == 'HIGH' %}var(--red){% elif risk_level == 'MEDIUM' %}var(--amber){% else %}var(--green){% endif %};">
+        {{ risk_score }}
+      </div>
+      <div>
+        <div style="font-size:0.75rem; color:var(--text3);">out of 100</div>
+        <span class="badge {% if risk_level == 'HIGH' %}badge-danger{% elif risk_level == 'MEDIUM' %}badge-warning{% else %}badge-success{% endif %}" style="font-size:0.8rem; padding:5px 12px;">
+          {{ risk_level }} RISK
+        </span>
+      </div>
+    </div>
+    <div style="margin-top:14px; width:320px;">
+      <div class="progress-bar" style="height:8px;">
+        <div class="progress-fill" style="width:{{ risk_score }}%; background:{% if risk_level == 'HIGH' %}var(--red){% elif risk_level == 'MEDIUM' %}var(--amber){% else %}var(--green){% endif %};"></div>
+      </div>
+    </div>
+  </div>
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; min-width:300px;">
+    <div style="text-align:center; background:var(--red-dim); border:1px solid rgba(239,68,68,0.2); border-radius:var(--radius-sm); padding:14px;">
+      <div style="font-family:'Syne',sans-serif; font-size:2rem; font-weight:800; color:var(--red);">{{ expired_meds|length }}</div>
+      <div style="font-size:0.72rem; color:var(--text3); margin-top:2px;">Expired</div>
+    </div>
+    <div style="text-align:center; background:var(--amber-dim); border:1px solid rgba(245,158,11,0.2); border-radius:var(--radius-sm); padding:14px;">
+      <div style="font-family:'Syne',sans-serif; font-size:2rem; font-weight:800; color:var(--amber);">{{ expiring_soon|length }}</div>
+      <div style="font-size:0.72rem; color:var(--text3); margin-top:2px;">Expiring Soon</div>
+    </div>
+    <div style="text-align:center; background:var(--amber-dim); border:1px solid rgba(245,158,11,0.2); border-radius:var(--radius-sm); padding:14px;">
+      <div style="font-family:'Syne',sans-serif; font-size:2rem; font-weight:800; color:var(--amber);">{{ low_stock_meds|length }}</div>
+      <div style="font-size:0.72rem; color:var(--text3); margin-top:2px;">Low Stock</div>
+    </div>
+    <div style="text-align:center; background:var(--red-dim); border:1px solid rgba(239,68,68,0.2); border-radius:var(--radius-sm); padding:14px;">
+      <div style="font-family:'Syne',sans-serif; font-size:2rem; font-weight:800; color:var(--red);">{{ out_of_stock|length }}</div>
+      <div style="font-size:0.72rem; color:var(--text3); margin-top:2px;">Out of Stock</div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN AUDIT CONTENT -->
+<div class="two-col" style="margin-bottom:20px;">
+
+  <!-- COMPLIANCE CHECKLIST -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">🗒 Compliance Checklist</div>
+      <span class="badge badge-teal">{{ checks|selectattr('passed')|list|length }}/{{ checks|length }} passed</span>
+    </div>
+    <div class="card-body" style="padding: 16px 20px;">
+      {% for c in checks %}
+      <div class="checklist-item">
+        <div class="check-icon {% if c.passed %}pass{% else %}fail{% endif %}">
+          {% if c.passed %}✓{% else %}✗{% endif %}
+        </div>
+        <span style="color:var(--text); font-size:0.875rem;">{{ c.name }}</span>
+        <span class="badge {% if c.passed %}badge-success{% else %}badge-danger{% endif %}" style="margin-left:auto;">
+          {% if c.passed %}Pass{% else %}Fail{% endif %}
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- VULNERABILITY TRACKING -->
+  <div style="display:flex; flex-direction:column; gap:16px;">
+
+    {% if expired_meds %}
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title" style="color:var(--red);">⚠ Expired Stock</div>
+        <span class="badge badge-danger">{{ expired_meds|length }} items</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Medicine</th><th>Expiry</th><th>Qty</th></tr></thead>
+          <tbody>
+            {% for m in expired_meds %}
+            <tr>
+              <td><strong>{{ m.name }}</strong></td>
+              <td class="font-mono text-sm" style="color:var(--red);">{{ m.expiry_date }}</td>
+              <td>{{ m.quantity }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if low_stock_meds %}
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title" style="color:var(--amber);">📦 Low Inventory</div>
+        <span class="badge badge-warning">{{ low_stock_meds|length }} items</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Medicine</th><th>Qty</th><th>Threshold</th></tr></thead>
+          <tbody>
+            {% for m in low_stock_meds %}
+            <tr>
+              <td><strong>{{ m.name }}</strong></td>
+              <td style="color:var(--amber); font-weight:600;">{{ m.quantity }}</td>
+              <td class="text-muted">{{ m.low_stock_threshold }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if not expired_meds and not low_stock_meds %}
+    <div class="card">
+      <div class="card-body">
+        <div class="empty-state">
+          <div class="empty-icon">🎉</div>
+          <p>No vulnerabilities detected! All stock is healthy.</p>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+
+<!-- EXPIRING SOON -->
+{% if expiring_soon %}
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header">
+    <div class="card-title">🕐 Expiring Within 30 Days</div>
+    <span class="badge badge-warning">{{ expiring_soon|length }} items</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Medicine</th><th>Category</th><th>Expiry Date</th><th>Qty</th><th>Days Left</th></tr></thead>
+      <tbody>
+        {% for m in expiring_soon %}
+        <tr>
+          <td><strong>{{ m.name }}</strong></td>
+          <td><span class="badge badge-neutral">{{ m.category }}</span></td>
+          <td class="font-mono text-sm">{{ m.expiry_date }}</td>
+          <td>{{ m.quantity }}</td>
+          <td>
+            <span class="badge badge-warning" id="days-{{ loop.index }}">—</span>
+            <script>
+              const d = new Date('{{ m.expiry_date }}');
+              const diff = Math.ceil((d - new Date()) / 86400000);
+              document.getElementById('days-{{ loop.index }}').textContent = diff + ' days';
+            </script>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- AUDIT LOGS -->
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">📋 Audit Log</div>
+    <button class="btn btn-ghost btn-sm" onclick="logManual()">+ Add Entry</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Timestamp</th><th>Action</th><th>Details</th></tr></thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td class="font-mono text-xs text-muted" style="white-space:nowrap;">{{ log.created_at[:16] }}</td>
+          <td>
+            <span class="badge
+              {% if 'DELETE' in log.action %}badge-danger
+              {% elif 'EDIT' in log.action or 'SALE' in log.action %}badge-warning
+              {% elif 'ADD' in log.action %}badge-success
+              {% else %}badge-neutral{% endif %}">
+              {{ log.action }}
+            </span>
+          </td>
+          <td class="text-sm">{{ log.details }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3"><div class="empty-state"><div class="empty-icon">📋</div><p>No audit logs yet.</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function logManual() {
+  const detail = prompt('Enter audit note:');
+  if (!detail) return;
+  const res = await api('/audit/log', 'POST', { action: 'MANUAL_NOTE', details: detail });
+  if (res && res.success) { toast('Log entry added', 'success'); setTimeout(() => location.reload(), 500); }
+}
+</script>
+{% endblock %}

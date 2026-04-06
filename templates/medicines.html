@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% block title %}Medicines{% endblock %}
+{% block page_title %}Medicine Inventory{% endblock %}
+{% block page_subtitle %}Manage medicines, track expiry & stock levels{% endblock %}
+
+{% set active = 'medicines' %}
+
+{% block topbar_actions %}
+<button class="btn btn-primary" onclick="openModal('addMedModal')">+ Add Medicine</button>
+{% endblock %}
+
+{% block content %}
+
+<!-- STATS MINI -->
+<div class="three-col" style="margin-bottom: 20px;">
+  <div class="stat-card teal">
+    <div class="stat-label">Total Items</div>
+    <div class="stat-value" style="font-size:1.5rem;">{{ medicines|length }}</div>
+    <div class="stat-icon" style="font-size:1.2rem;">💊</div>
+  </div>
+  <div class="stat-card red">
+    <div class="stat-label">Expired</div>
+    <div class="stat-value" style="font-size:1.5rem;">{{ medicines|selectattr('status','eq','expired')|list|length }}</div>
+    <div class="stat-icon" style="font-size:1.2rem;">⚠</div>
+  </div>
+  <div class="stat-card amber">
+    <div class="stat-label">Low Stock</div>
+    <div class="stat-value" style="font-size:1.5rem;">{{ medicines|selectattr('status','eq','low')|list|length }}</div>
+    <div class="stat-icon" style="font-size:1.2rem;">📦</div>
+  </div>
+</div>
+
+<!-- TABLE CARD -->
+<div class="card">
+  <div class="card-header">
+    <div class="card-title">All Medicines</div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <div class="search-bar" style="width:240px;">
+        <span class="search-icon">🔎</span>
+        <input type="text" id="medSearch" placeholder="Search medicines…" oninput="filterTable('medSearch','medTable')">
+      </div>
+      <select id="statusFilter" onchange="filterByStatus()" style="width:140px; padding: 8px 10px;">
+        <option value="">All Status</option>
+        <option value="expired">Expired</option>
+        <option value="expiring">Expiring Soon</option>
+        <option value="low">Low Stock</option>
+        <option value="ok">OK</option>
+      </select>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="medTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Medicine Name</th>
+          <th>Category</th>
+          <th>Quantity</th>
+          <th>Expiry Date</th>
+          <th>Price (₹)</th>
+          <th>Supplier</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in medicines %}
+        <tr data-status="{{ m.status }}">
+          <td class="text-muted font-mono text-xs">{{ loop.index }}</td>
+          <td><strong>{{ m.name }}</strong></td>
+          <td><span class="badge badge-neutral">{{ m.category }}</span></td>
+          <td>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="color:{% if m.quantity == 0 %}var(--red){% elif m.quantity <= m.low_stock_threshold %}var(--amber){% else %}var(--text){% endif %}; font-weight:600;">{{ m.quantity }}</span>
+              {% if m.quantity > 0 %}
+              <div style="width:60px;">
+                <div class="progress-bar">
+                  <div class="progress-fill" style="width:{{ [100, (m.quantity / (m.low_stock_threshold * 3) * 100)|int]|min }}%; background:{% if m.quantity <= m.low_stock_threshold %}var(--amber){% else %}var(--teal){% endif %};"></div>
+                </div>
+              </div>
+              {% endif %}
+            </div>
+          </td>
+          <td class="font-mono text-sm">{{ m.expiry_date }}</td>
+          <td class="font-mono">{{ "%.2f"|format(m.price) }}</td>
+          <td>{{ m.supplier_name or '—' }}</td>
+          <td>
+            {% if m.status == 'expired' %}<span class="badge badge-danger">⚠ Expired</span>
+            {% elif m.status == 'expiring' %}<span class="badge badge-warning">🕐 Expiring</span>
+            {% elif m.status == 'low' %}<span class="badge badge-warning">📦 Low Stock</span>
+            {% elif m.quantity == 0 %}<span class="badge badge-danger">✕ Out of Stock</span>
+            {% else %}<span class="badge badge-success">✓ OK</span>{% endif %}
+          </td>
+          <td>
+            <div class="btn-group">
+              <button class="btn btn-ghost btn-sm btn-icon" onclick="editMed({{ m.id }})" title="Edit">✏</button>
+              <button class="btn btn-danger btn-sm btn-icon" onclick="deleteMed({{ m.id }}, '{{ m.name }}')" title="Delete">🗑</button>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9"><div class="empty-state"><div class="empty-icon">💊</div><p>No medicines found. Add your first medicine!</p></div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ADD MEDICINE MODAL -->
+<div class="modal-overlay" id="addMedModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Add New Medicine</div>
+      <button class="modal-close" onclick="closeModal('addMedModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Medicine Name *</label>
+          <input type="text" id="add-name" placeholder="e.g. Paracetamol 500mg">
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <input type="text" id="add-category" placeholder="e.g. Analgesic" value="General">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Quantity *</label>
+          <input type="number" id="add-quantity" placeholder="0" min="0">
+        </div>
+        <div class="form-group">
+          <label>Price per unit (₹) *</label>
+          <input type="number" id="add-price" placeholder="0.00" step="0.01" min="0">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Expiry Date *</label>
+          <input type="date" id="add-expiry">
+        </div>
+        <div class="form-group">
+          <label>Low Stock Threshold</label>
+          <input type="number" id="add-threshold" value="10" min="1">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Supplier</label>
+        <select id="add-supplier">
+          <option value="">— Select Supplier —</option>
+          {% for s in suppliers %}
+          <option value="{{ s.id }}">{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('addMedModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveMed()">Add Medicine</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT MEDICINE MODAL -->
+<div class="modal-overlay" id="editMedModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Edit Medicine</div>
+      <button class="modal-close" onclick="closeModal('editMedModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-id">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Medicine Name *</label>
+          <input type="text" id="edit-name">
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <input type="text" id="edit-category">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Quantity *</label>
+          <input type="number" id="edit-quantity" min="0">
+        </div>
+        <div class="form-group">
+          <label>Price per unit (₹) *</label>
+          <input type="number" id="edit-price" step="0.01" min="0">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Expiry Date *</label>
+          <input type="date" id="edit-expiry">
+        </div>
+        <div class="form-group">
+          <label>Low Stock Threshold</label>
+          <input type="number" id="edit-threshold" min="1">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Supplier</label>
+        <select id="edit-supplier">
+          <option value="">— Select Supplier —</option>
+          {% for s in suppliers %}
+          <option value="{{ s.id }}">{{ s.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('editMedModal')">Cancel</button>
+      <button class="btn btn-primary" onclick="updateMed()">Save Changes</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function saveMed() {
+  const name = document.getElementById('add-name').value.trim();
+  const qty = document.getElementById('add-quantity').value;
+  const expiry = document.getElementById('add-expiry').value;
+  const price = document.getElementById('add-price').value;
+  if (!name || !qty || !expiry || !price) { toast('Please fill all required fields', 'error'); return; }
+  const res = await api('/medicines/add', 'POST', {
+    name, quantity: parseInt(qty), expiry_date: expiry,
+    price: parseFloat(price), supplier_id: document.getElementById('add-supplier').value || null,
+    threshold: parseInt(document.getElementById('add-threshold').value) || 10,
+    category: document.getElementById('add-category').value || 'General'
+  });
+  if (res && res.success) { toast('Medicine added!', 'success'); setTimeout(() => location.reload(), 500); }
+  else { toast(res?.error || 'Failed to add medicine', 'error'); }
+}
+
+async function editMed(id) {
+  const m = await api(`/medicines/get/${id}`);
+  if (!m) return;
+  document.getElementById('edit-id').value = m.id;
+  document.getElementById('edit-name').value = m.name;
+  document.getElementById('edit-category').value = m.category || '';
+  document.getElementById('edit-quantity').value = m.quantity;
+  document.getElementById('edit-price').value = m.price;
+  document.getElementById('edit-expiry').value = m.expiry_date;
+  document.getElementById('edit-threshold').value = m.low_stock_threshold;
+  document.getElementById('edit-supplier').value = m.supplier_id || '';
+  openModal('editMedModal');
+}
+
+async function updateMed() {
+  const id = document.getElementById('edit-id').value;
+  const name = document.getElementById('edit-name').value.trim();
+  if (!name) { toast('Name is required', 'error'); return; }
+  const res = await api(`/medicines/edit/${id}`, 'PUT', {
+    name, quantity: parseInt(document.getElementById('edit-quantity').value),
+    expiry_date: document.getElementById('edit-expiry').value,
+    price: parseFloat(document.getElementById('edit-price').value),
+    supplier_id: document.getElementById('edit-supplier').value || null,
+    threshold: parseInt(document.getElementById('edit-threshold').value) || 10,
+    category: document.getElementById('edit-category').value || 'General'
+  });
+  if (res && res.success) { toast('Medicine updated!', 'success'); setTimeout(() => location.reload(), 500); }
+  else { toast(res?.error || 'Failed', 'error'); }
+}
+
+async function deleteMed(id, name) {
+  if (!confirm(`Delete "${name}"? This action cannot be undone.`)) return;
+  const res = await api(`/medicines/delete/${id}`, 'DELETE');
+  if (res && res.success) { toast('Medicine deleted', 'info'); setTimeout(() => location.reload(), 500); }
+}
+
+function filterByStatus() {
+  const val = document.getElementById('statusFilter').value;
+  document.querySelectorAll('#medTable tbody tr').forEach(row => {
+    if (!val) { row.style.display = ''; return; }
+    row.style.display = row.dataset.status === val ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

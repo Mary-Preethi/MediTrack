@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}MediTrack{% endblock %} — Pharmacy Audit Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <a href="/" class="logo-mark">
+      <div class="logo-icon">💊</div>
+      <div class="logo-text">Medi<span>Track</span></div>
+    </a>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-section">Main</div>
+
+    <a href="/" class="nav-item {% if active == 'dashboard' %}active{% endif %}">
+      <span class="nav-icon">⬡</span>
+      <span>Dashboard</span>
+    </a>
+
+    <a href="/medicines" class="nav-item {% if active == 'medicines' %}active{% endif %}">
+      <span class="nav-icon">💉</span>
+      <span>Medicines</span>
+    </a>
+
+    <a href="/sales" class="nav-item {% if active == 'sales' %}active{% endif %}">
+      <span class="nav-icon">🧾</span>
+      <span>Sales & Billing</span>
+    </a>
+
+    <a href="/suppliers" class="nav-item {% if active == 'suppliers' %}active{% endif %}">
+      <span class="nav-icon">🏭</span>
+      <span>Suppliers</span>
+    </a>
+
+    <div class="nav-section">Compliance</div>
+
+    <a href="/audit" class="nav-item {% if active == 'audit' %}active{% endif %}">
+      <span class="nav-icon">🔍</span>
+      <span>Audit</span>
+      {% if alert_count and alert_count > 0 %}
+      <span class="nav-badge">{{ alert_count }}</span>
+      {% endif %}
+    </a>
+
+    <a href="/reports" class="nav-item {% if active == 'reports' %}active{% endif %}">
+      <span class="nav-icon">📊</span>
+      <span>Reports</span>
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="footer-info">MediTrack v1.0 · Pharmacy Suite</div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+  <header class="topbar">
+    <div class="topbar-left">
+      <h1>{% block page_title %}Dashboard{% endblock %}</h1>
+      <p>{% block page_subtitle %}Overview{% endblock %}</p>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-date" id="current-date">—</div>
+      {% block topbar_actions %}{% endblock %}
+    </div>
+  </header>
+
+  <div class="page-content">
+    {% block content %}{% endblock %}
+  </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

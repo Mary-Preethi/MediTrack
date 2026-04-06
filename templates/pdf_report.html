@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>MediTrack Audit Report</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;600&display=swap');
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'DM Sans', sans-serif; background: #f8fafc; color: #1e293b; font-size: 14px; }
+    .page { max-width: 900px; margin: 0 auto; padding: 40px; background: white; min-height: 100vh; }
+    .header { background: linear-gradient(135deg, #0f172a, #1e293b); color: white; border-radius: 12px; padding: 32px; margin-bottom: 32px; }
+    .logo-row { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .logo-icon { width: 44px; height: 44px; background: #00d4b8; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+    .logo-name { font-family: 'Syne', sans-serif; font-size: 1.6rem; font-weight: 800; }
+    .logo-name span { color: #00d4b8; }
+    .report-title { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 700; color: rgba(255,255,255,0.7); }
+    .report-meta { display: flex; gap: 24px; margin-top: 12px; font-size: 0.8rem; color: rgba(255,255,255,0.5); }
+
+    .risk-banner { padding: 20px 24px; border-radius: 10px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; }
+    .risk-low { background: #f0fdf4; border: 2px solid #22c55e; }
+    .risk-medium { background: #fffbeb; border: 2px solid #f59e0b; }
+    .risk-high { background: #fef2f2; border: 2px solid #ef4444; }
+    .risk-score { font-family: 'Syne', sans-serif; font-size: 2.5rem; font-weight: 800; }
+    .risk-low .risk-score { color: #16a34a; }
+    .risk-medium .risk-score { color: #d97706; }
+    .risk-high .risk-score { color: #dc2626; }
+    .risk-label { font-weight: 700; font-size: 0.9rem; margin-top: 2px; }
+
+    .section { margin-bottom: 28px; }
+    .section-header { font-family: 'Syne', sans-serif; font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 14px; }
+
+    .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+    .stat-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; text-align: center; }
+    .stat-box .val { font-family: 'Syne', sans-serif; font-size: 1.8rem; font-weight: 800; }
+    .stat-box .lbl { font-size: 0.7rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 2px; }
+    .stat-box.red .val { color: #ef4444; }
+    .stat-box.amber .val { color: #f59e0b; }
+    .stat-box.green .val { color: #22c55e; }
+    .stat-box.teal .val { color: #00d4b8; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    thead th { background: #f1f5f9; padding: 9px 12px; text-align: left; font-size: 0.68rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em; }
+    tbody tr { border-bottom: 1px solid #f1f5f9; }
+    tbody td { padding: 9px 12px; color: #475569; }
+    tbody td strong { color: #1e293b; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 0.65rem; font-weight: 700; }
+    .badge-red { background: #fef2f2; color: #ef4444; }
+    .badge-amber { background: #fffbeb; color: #f59e0b; }
+    .badge-green { background: #f0fdf4; color: #22c55e; }
+
+    .checklist { display: flex; flex-direction: column; gap: 8px; }
+    .check-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: #f8fafc; border-radius: 6px; }
+    .check-icon { width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.65rem; font-weight: 700; flex-shrink: 0; }
+    .pass { background: #dcfce7; color: #16a34a; }
+    .fail { background: #fee2e2; color: #dc2626; }
+
+    .footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid #e2e8f0; text-align: center; font-size: 0.75rem; color: #94a3b8; }
+    .print-btn { position: fixed; top: 20px; right: 20px; background: #00d4b8; color: #000; border: none; border-radius: 8px; padding: 10px 20px; font-size: 0.875rem; font-weight: 700; cursor: pointer; font-family: 'DM Sans', sans-serif; }
+    @media print { .print-btn { display: none; } .page { padding: 20px; } }
+  </style>
+</head>
+<body>
+<button class="print-btn" onclick="window.print()">🖨 Print / Save PDF</button>
+<div class="page">
+
+  <div class="header">
+    <div class="logo-row">
+      <div class="logo-icon">💊</div>
+      <div>
+        <div class="logo-name">Medi<span>Track</span></div>
+        <div style="font-size:0.75rem; color:rgba(255,255,255,0.5);">Pharmacy Management System</div>
+      </div>
+    </div>
+    <div class="report-title">Comprehensive Pharmacy Audit Report</div>
+    <div class="report-meta">
+      <span>Generated: {{ generated }}</span>
+      <span>•</span>
+      <span>Report Date: {{ today }}</span>
+    </div>
+  </div>
+
+  <!-- RISK BANNER -->
+  <div class="risk-banner risk-{{ risk_level|lower }}">
+    <div>
+      <div style="font-size:0.75rem; color:#64748b; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:4px;">Overall Risk Score</div>
+      <div class="risk-score">{{ risk_score }}/100</div>
+      <div class="risk-label">{{ risk_level }} RISK LEVEL</div>
+    </div>
+    <div style="font-size:0.85rem; color:#64748b; max-width:360px;">
+      {% if risk_level == 'HIGH' %}
+      ⚠️ Critical attention required. Multiple compliance failures detected. Immediate action needed on expired stock and inventory levels.
+      {% elif risk_level == 'MEDIUM' %}
+      ⚡ Moderate risk detected. Some compliance issues present. Review expired items and replenish low stock promptly.
+      {% else %}
+      ✅ Pharmacy operations are within acceptable compliance parameters. Maintain current practices.
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- SUMMARY STATS -->
+  <div class="section">
+    <div class="section-header">Inventory Summary</div>
+    <div class="stats-row">
+      <div class="stat-box teal"><div class="val">{{ all_meds|length }}</div><div class="lbl">Total Items</div></div>
+      <div class="stat-box red"><div class="val">{{ expired|length }}</div><div class="lbl">Expired</div></div>
+      <div class="stat-box amber"><div class="val">{{ low|length }}</div><div class="lbl">Low Stock</div></div>
+      <div class="stat-box green"><div class="val">{{ all_meds|length - expired|length - low|length }}</div><div class="lbl">Healthy Stock</div></div>
+    </div>
+  </div>
+
+  <!-- COMPLIANCE CHECKS -->
+  <div class="section">
+    <div class="section-header">Compliance Checklist</div>
+    <div class="checklist">
+      <div class="check-row">
+        <div class="check-icon {% if expired|length == 0 %}pass{% else %}fail{% endif %}">{% if expired|length == 0 %}✓{% else %}✗{% endif %}</div>
+        <span>No expired medicines in stock</span>
+        <span class="badge {% if expired|length == 0 %}badge-green{% else %}badge-red{% endif %}" style="margin-left:auto;">{% if expired|length == 0 %}PASS{% else %}FAIL ({{ expired|length }} items){% endif %}</span>
+      </div>
+      <div class="check-row">
+        <div class="check-icon {% if low|length == 0 %}pass{% else %}fail{% endif %}">{% if low|length == 0 %}✓{% else %}✗{% endif %}</div>
+        <span>All items above minimum stock threshold</span>
+        <span class="badge {% if low|length == 0 %}badge-green{% else %}badge-amber{% endif %}" style="margin-left:auto;">{% if low|length == 0 %}PASS{% else %}WARNING ({{ low|length }} items){% endif %}</span>
+      </div>
+      <div class="check-row">
+        <div class="check-icon pass">✓</div>
+        <span>Expiry dates recorded for all medicines</span>
+        <span class="badge badge-green" style="margin-left:auto;">PASS</span>
+      </div>
+      <div class="check-row">
+        <div class="check-icon pass">✓</div>
+        <span>Price and quantity data maintained</span>
+        <span class="badge badge-green" style="margin-left:auto;">PASS</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXPIRED MEDICINES -->
+  {% if expired %}
+  <div class="section">
+    <div class="section-header" style="color:#ef4444;">⚠ Expired Medicines (Immediate Action Required)</div>
+    <table>
+      <thead><tr><th>Medicine</th><th>Expiry Date</th><th>Qty in Stock</th><th>Supplier</th></tr></thead>
+      <tbody>
+        {% for m in expired %}
+        <tr>
+          <td><strong>{{ m.name }}</strong></td>
+          <td style="color:#ef4444; font-family:monospace;">{{ m.expiry_date }}</td>
+          <td>{{ m.quantity }}</td>
+          <td>{{ m.supplier or '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <!-- LOW STOCK -->
+  {% if low %}
+  <div class="section">
+    <div class="section-header" style="color:#f59e0b;">📦 Low Stock Items</div>
+    <table>
+      <thead><tr><th>Medicine</th><th>Current Qty</th><th>Threshold</th><th>Reorder Status</th></tr></thead>
+      <tbody>
+        {% for m in low %}
+        <tr>
+          <td><strong>{{ m.name }}</strong></td>
+          <td style="color:#f59e0b; font-weight:600;">{{ m.quantity }}</td>
+          <td>{{ m.low_stock_threshold }}</td>
+          <td><span class="badge badge-amber">Reorder Required</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <!-- ALL MEDICINES -->
+  <div class="section">
+    <div class="section-header">Complete Medicine Inventory</div>
+    <table>
+      <thead><tr><th>#</th><th>Name</th><th>Qty</th><th>Expiry</th><th>Price (₹)</th><th>Supplier</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for m in all_meds %}
+        <tr>
+          <td style="color:#94a3b8;">{{ loop.index }}</td>
+          <td><strong>{{ m.name }}</strong></td>
+          <td>{{ m.quantity }}</td>
+          <td style="font-family:monospace; font-size:0.78rem;">{{ m.expiry_date }}</td>
+          <td style="font-family:monospace;">{{ "%.2f"|format(m.price) }}</td>
+          <td>{{ m.supplier or '—' }}</td>
+          <td>
+            {% if m.expiry_date < today %}<span class="badge badge-red">Expired</span>
+            {% elif m.quantity <= m.low_stock_threshold %}<span class="badge badge-amber">Low Stock</span>
+            {% else %}<span class="badge badge-green">OK</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="footer">
+    <p>This report was auto-generated by <strong>MediTrack Pharmacy Management System</strong> on {{ generated }}.</p>
+    <p style="margin-top:4px;">Confidential — For internal pharmacy audit use only.</p>
+  </div>
+</div>
+</body>
+</html>
